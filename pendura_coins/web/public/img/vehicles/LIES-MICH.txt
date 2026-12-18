@@ -1,0 +1,2 @@
+Eigene Fahrzeugbilder hier ablegen: <model>.png (z. B. zentorno.png), am besten 640x320 mit transparentem Hintergrund.
+Ohne eigenes Bild nimmt der Shop das Bild von docs.fivem.net (nur für GTA-Fahrzeuge).

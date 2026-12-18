@@ -1,0 +1,33 @@
+Locales = Locales or {}
+Locales.de = {
+    currency        = 'Coins',
+    balance         = 'Du hast %s Coins.',
+    not_enough      = 'Dir fehlen %s Coins.',
+    unknown_vehicle = 'Dieses Fahrzeug gibt es im Shop nicht.',
+    sold_out        = 'Dieses Fahrzeug ist ausverkauft.',
+    already_owned   = 'Dieses Fahrzeug kannst du nur einmal kaufen.',
+    cooldown        = 'Kurz warten, dein letzter Kauf wird noch bearbeitet.',
+    buy_failed      = 'Der Kauf hat nicht geklappt. Deine Coins wurden nicht abgebucht.',
+    bought          = '%s gekauft. Kennzeichen %s, das Fahrzeug steht in deiner Garage.',
+    received        = 'Du hast %s Coins erhalten.',
+    removed         = 'Dir wurden %s Coins abgezogen.',
+    no_permission   = 'Dafür hast du keine Rechte.',
+    usage_amount    = 'Benutzung: /%s [ID] [Anzahl]',
+    usage_info      = 'Benutzung: /%s [ID]',
+    player_offline  = 'Spieler %s ist nicht online.',
+    bad_amount      = 'Ungültige Anzahl (1 bis %s).',
+    admin_gave      = '%s Coins an %s gegeben. Neuer Stand: %s.',
+    admin_removed   = '%s Coins von %s abgezogen. Neuer Stand: %s.',
+    admin_remove_low= '%s hat nur %s Coins.',
+    admin_info      = '%s hat %s Coins (insgesamt ausgegeben: %s).',
+    -- history entries
+    h_buy           = 'Kauf: %s',
+    h_admin         = 'Von %s',
+    h_tebex         = 'Aufladung',
+    h_refund        = 'Rückerstattung',
+    -- logs
+    log_buy_title   = 'Coinshop-Kauf',
+    log_buy         = '**%s** hat **%s** für **%s Coins** gekauft.\nKennzeichen: `%s` · Neuer Stand: %s Coins\n%s',
+    log_admin_title = 'Coins geändert',
+    log_admin       = '**%s** · %s%s Coins für **%s**\nNeuer Stand: %s Coins · Grund: %s\n%s',
+}
