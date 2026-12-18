@@ -1,4 +1,4 @@
-# vr_admin 2.0 · Admin-Menü für ESX
+# vr_admin 2.1 · Admin-Menü für ESX · Pendura Roleplay
 
 Admin-Menü mit Live-Spielerliste, Tickets & Rückerstattungen, Teamchat, Highteam-Live-Konsole,
 Whitelist, Discord-Rollen-Sync, Connect-Karte mit Checkpoints und Warteschlange.
@@ -13,7 +13,8 @@ Whitelist, Discord-Rollen-Sync, Connect-Karte mit Checkpoints und Warteschlange.
    ```
 3. Datenbank: die Tabellen (`vr_admin_bans`, `_warns`, `_tickets`, `_ticket_msgs`, `_whitelist`, `_logs`,
    `_settings`) werden beim Start automatisch angelegt.
-4. Logo: `html/img/logo.png` (quadratisch, transparent).
+4. Logo: `web/public/img/logo.png` (quadratisch, transparent) – wird beim Build nach `html/img/` kopiert.
+   Für einen schnellen Tausch ohne Build reicht es auch, `html/img/logo.png` zu ersetzen.
 5. Einstellungen: `config.lua` (Rechte, Befehle, Noclip, Nametags) und `config_server.lua`
    (Discord-Bot, Webhooks, Whitelist, Warteschlange, Konsole – wird nie an Spieler geschickt).
 
@@ -70,3 +71,31 @@ Blacklist in `config_server.lua` (u. a. `add_ace`, `add_principal`, `exec`, `qui
 
 `config.lua`, `config_server.lua` und `locales/*.lua` stehen in `escrow_ignore` und bleiben lesbar.
 Sprachen: `Config.Locale = 'de'` oder `'en'`.
+
+## Frontend (React + TypeScript + Vite)
+
+Der Quellcode liegt in `web/`, FiveM lädt nur den fertigen Build aus `html/`
+(`index.html`, `script.js`, `style.css`, `assets/`). Der Build liegt schon bei – neu bauen nur nach Änderungen:
+
+```
+cd web
+npm install
+npm run build      # schreibt nach ../html
+npm run dev        # Browser-Vorschau mit Testdaten und Testleiste
+```
+
+- Akzentfarbe: `Config.Accent` (Standard Pendura-Gelb `#DCD923`), wird beim Öffnen gesetzt.
+- Alle Maße skalieren mit der Bildschirmhöhe (`--u`), das CSS wird in px bei 1080p geschrieben.
+- Texte: `web/src/lib/i18n.ts` (Deutsch / Englisch).
+- Den Ordner `web/node_modules` nicht mit auf den Server laden.
+
+### NUI-Vertrag
+
+| Richtung | Name | Inhalt |
+|---|---|---|
+| Lua → UI | `open` | `{ me, locale, accent, logo, server, tools, categories, accounts }` |
+| Lua → UI | `push` | `{ channel: players\|logs\|console\|tickets\|whitelist, kind, data }` |
+| Lua → UI | `duty` · `warn` · `teamchat` · `ticket` · `close` | siehe `web/src/types.ts` |
+| UI → Lua | `req` | `{ name, data }` → Antwort `{ ok, data?, error? }` (alle Menü-Aktionen) |
+| UI → Lua | `ticket` | `{ name: mine\|create\|reply, data }` |
+| UI → Lua | `viewer` · `tool` · `warnAck` · `close` | – |

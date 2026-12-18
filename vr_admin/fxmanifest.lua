@@ -5,7 +5,7 @@ lua54 'yes'
 name 'vr_admin'
 description 'Admin menu · team chat · live console · whitelist · Discord role sync · connect card · queue'
 author 'Corbig'
-version '2.0.0'
+version '2.1.0'
 
 dependencies {
     'es_extended',
@@ -32,14 +32,11 @@ client_scripts {
 ui_page 'html/index.html'
 
 files {
+    -- built from web/ (React + TypeScript + Vite): cd web && npm install && npm run build
     'html/index.html',
-    'html/css/style.css',
-    'html/js/i18n.js',
-    'html/js/core.js',
-    'html/js/pages.js',
-    'html/js/tickets.js',
-    'html/js/mock.js',
-    'html/fonts/*.woff2',
+    'html/script.js',
+    'html/style.css',
+    'html/assets/*',
     'html/img/*',
 }
 

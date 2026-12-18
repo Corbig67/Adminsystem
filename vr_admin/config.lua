@@ -6,9 +6,9 @@
 Config = {}
 
 Config.Locale     = 'de'          -- 'de' or 'en'
-Config.ServerName = 'Pulse RP'
-Config.Accent     = '#9D5BFF'     -- menu accent colour
-Config.Logo       = 'img/logo.png' -- put your logo into html/img/logo.png (square, transparent)
+Config.ServerName = 'Pendura Roleplay'
+Config.Accent     = '#DCD923'     -- menu accent colour (Pendura foil yellow)
+Config.Logo       = 'img/logo.png' -- your logo: web/public/img/logo.png (square, transparent), copied to html/img/ on build
 
 ---------------------------------------------------------------- Commands & keys
 Config.Commands = {
@@ -48,21 +48,21 @@ Config.Commands = {
        logs         logs               settings    menu settings / maintenance
      ─────────────────────────────────────────────────────────────────────────── ]]
 Config.Groups = {
-    projektleitung = { level = 100, label = 'Projektleitung', color = '#E5484D', perms = { '*' } },
+    projektleitung = { level = 100, label = 'Projektleitung', color = '#F0564F', perms = { '*' } },
     superadmin     = { level = 90,  label = 'Superadmin',     color = '#FF7A45', perms = { '*' } },
     admin = {
-        level = 70, label = 'Admin', color = '#9D5BFF',
+        level = 70, label = 'Admin', color = '#C9CED6',
         perms = { 'menu', 'aduty', 'noclip', 'nametags', 'players', 'teleport', 'revive', 'heal', 'freeze',
                   'spectate', 'kick', 'warn', 'ban', 'unban', 'money', 'weapons', 'jobs', 'factions',
                   'tickets', 'refunds', 'announce', 'teamchat', 'whitelist', 'logs', 'resources' },
     },
     moderator = {
-        level = 50, label = 'Moderator', color = '#3E63DD',
+        level = 50, label = 'Moderator', color = '#6EA8FF',
         perms = { 'menu', 'aduty', 'noclip', 'nametags', 'players', 'teleport', 'revive', 'heal', 'freeze',
                   'spectate', 'kick', 'warn', 'ban', 'tickets', 'refunds', 'teamchat', 'whitelist', 'logs' },
     },
     support = {
-        level = 30, label = 'Support', color = '#3FD37A',
+        level = 30, label = 'Support', color = '#5BD38A',
         perms = { 'menu', 'aduty', 'noclip', 'players', 'teleport', 'revive', 'heal', 'freeze', 'spectate',
                   'warn', 'tickets', 'teamchat' },
     },

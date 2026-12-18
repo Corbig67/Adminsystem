@@ -3,50 +3,10 @@
 <head>
     <meta charset="utf-8">
     <title>vr_admin</title>
-    <link rel="stylesheet" href="css/style.css">
+  <script type="module" crossorigin src="./script.js"></script>
+  <link rel="stylesheet" crossorigin href="./style.css">
 </head>
 <body>
-    <!-- Admin menu -->
-    <div class="stage">
-        <section class="win" id="admin" hidden>
-            <aside class="side">
-                <div class="brand">
-                    <span class="logo" id="logo"></span>
-                    <div class="brand-txt"><b id="serverName">SERVER</b><small data-t="admin_menu">Admin-Menü</small></div>
-                </div>
-                <nav class="nav" id="nav"></nav>
-                <div class="me" id="me"></div>
-            </aside>
-            <main class="main">
-                <header class="head">
-                    <div class="head-title">
-                        <h1 id="pageTitle"></h1>
-                        <small id="pageSub"></small>
-                    </div>
-                    <span class="sp"></span>
-                    <div class="quick" id="quick"></div>
-                    <button class="icon-btn" data-act="close" title="ESC"></button>
-                </header>
-                <div class="content" id="content"></div>
-            </main>
-            <div class="modal-layer" id="modal"></div>
-        </section>
-
-        <!-- Player: support tickets -->
-        <section class="win small" id="ticket" hidden></section>
-    </div>
-
-    <!-- Fullscreen warning -->
-    <section class="warn" id="warn" hidden></section>
-
-    <!-- Team chat feed (no focus) -->
-    <div class="tc-feed" id="tcFeed"></div>
-    <div class="toasts" id="toasts"></div>
-
-    <script src="js/i18n.js"></script>
-    <script src="js/core.js"></script>
-    <script src="js/pages.js"></script>
-    <script src="js/tickets.js"></script>
-    <script src="js/mock.js"></script>
+    <div id="root"></div>
 </body>
 </html>

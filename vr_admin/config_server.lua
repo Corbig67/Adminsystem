@@ -46,7 +46,7 @@ ServerConfig.WebhookSettings = {
     Footer          = 'vr_admin',
     ShowIdentifiers = true,     -- license & Discord of the admin in the webhook
     Colors = {
-        Default = 0x9D5BFF, Bans = 0xE5484D, Warns = 0xF2A33A, Kicks = 0xF2A33A, Aduty = 0x3FD37A,
+        Default = 0xDCD923, Bans = 0xE5484D, Warns = 0xF2A33A, Kicks = 0xF2A33A, Aduty = 0x3FD37A,
         Tickets = 0x3E63DD, Refunds = 0x2F9E44, Money = 0xFFC857, Security = 0xFF0000, Server = 0x8E4EC6,
     },
 }
