@@ -1,0 +1,1 @@
+Lege hier dein Logo als logo.png ab (quadratisch, transparent). Ohne Datei zeigt das Menü den ersten Buchstaben des Servernamens.
