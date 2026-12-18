@@ -413,3 +413,12 @@ svg.i { width: 16px; height: 16px; flex: none; display: block; }
 .ban-detail { display: block; color: var(--faint); font-size: 12px; margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .ac-hint { display: flex; gap: 12px; align-items: flex-start; padding: 12px 16px; margin-bottom: 14px; border-radius: var(--r); background: rgba(240, 86, 79, .07); border: 1px solid rgba(240, 86, 79, .22); color: var(--muted); }
 .ac-hint svg { color: var(--bad); margin-top: 2px; }
+
+/* txAdmin connection box (Bans → txAdmin) */
+.tx-box { display: flex; gap: 12px; align-items: center; padding: 12px 16px; margin-bottom: 14px; border-radius: var(--r); background: rgba(110, 168, 255, .07); border: 1px solid rgba(110, 168, 255, .25); }
+.tx-box > svg { color: #6EA8FF; flex: none; }
+.tx-box b { display: block; font-weight: 600; }
+.tx-box p { color: var(--muted); font-size: 13px; margin-top: 2px; }
+.tx-box .warn-line { color: var(--warn); }
+.tx-box.bad { background: rgba(240, 86, 79, .07); border-color: rgba(240, 86, 79, .25); }
+.tx-box.bad > svg { color: var(--bad); }

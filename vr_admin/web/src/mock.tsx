@@ -109,6 +109,8 @@ export function mockNui(event: string, d: any): unknown {
     case 'refund': { const tk = tickets.find((q) => q.id === x.id)!; tk.refundStatus = x.approve ? 'paid' : 'declined'; return ok({ status: tk.refundStatus }) }
     case 'ticketReply': { const tk = tickets.find((q) => q.id === x.id)!; tk.messages.push({ author: 'Noah', staff: 1, text: x.text, created: now() }); tk.status = 'claimed'; return ok(true) }
     case 'bans': return ok(bans)
+    case 'txstatus': return ok({ enabled: true, ok: true, admin: 'adminmenu', canBan: true, lastSync: Math.floor(Date.now() / 1000) - 95, imported: 4, lifted: 1 })
+    case 'txsync': return ok({ status: { enabled: true, ok: true, admin: 'adminmenu', canBan: true, lastSync: Math.floor(Date.now() / 1000), imported: 5, lifted: 1 }, imported: 1, lifted: 0 })
     case 'whitelist': return ok(wl)
     case 'resources': return ok(resources)
     case 'resource': return ok({ state: x.action === 'stop' ? 'stopped' : 'started' })

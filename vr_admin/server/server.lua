@@ -465,8 +465,15 @@ do
         for _, b in ipairs(bans) do if b.id == banId then return b end end
     end
 
-    function VR.Unban(admin, banId, quiet)
+    --- fromTx = the unban came from txAdmin itself (do not send it back)
+    function VR.Unban(admin, banId, quiet, fromTx)
         local b = VR.BanById(banId)
+        if not fromTx and VR.TxRevoke then
+            local row = MySQL.single.await(('SELECT source, ref, active FROM `%s_bans` WHERE id = ?'):format(T), { banId })
+            if row and row.source == 'txadmin' and row.ref and row.active == 1 then
+                CreateThread(function() VR.TxRevoke(row.ref, admin) end)
+            end
+        end
         MySQL.update.await(('UPDATE `%s_bans` SET active = 0 WHERE id = ?'):format(T), { banId })
         for i = #bans, 1, -1 do if bans[i].id == banId then table.remove(bans, i) end end
         if not quiet then VR.Log('Bans', _L('log_unban_title'), _L('log_unban', VR.Who(admin), banId), admin) end
@@ -590,6 +597,7 @@ do
         if exp and exp > 1e12 then exp = math.floor(exp / 1000) end
         local admin = tostring(e.author or 'txAdmin') .. ' (txAdmin)'
         local name = tostring(e.targetName or '?')
+        print(('[%s] txAdmin-Ban empfangen: %s (%s)'):format(RES, name, tostring(e.actionId)))
         takeOver({ name = name, ids = ids, tokens = tokens, reason = tostring(e.reason or '-'), admin = admin,
             expires = exp, source = 'txadmin', ref = e.actionId and tostring(e.actionId) or nil,
             details = e.durationTranslated and tostring(e.durationTranslated) or nil },
@@ -599,10 +607,211 @@ do
     AddEventHandler('txAdmin:events:actionRevoked', function(e)
         if not TX.MirrorRevokes or type(e) ~= 'table' or e.actionType ~= 'ban' or not e.actionId then return end
         for _, r in ipairs(MySQL.query.await(('SELECT id FROM `%s_bans` WHERE source = \'txadmin\' AND ref = ? AND active = 1'):format(T), { tostring(e.actionId) }) or {}) do
-            VR.Unban(0, r.id, true)
+            VR.Unban(0, r.id, true, true)
             VR.Log('Bans', _L('log_unban_title'), _L('log_tx_revoked', r.id, tostring(e.revokedBy or 'txAdmin')))
         end
     end)
+
+    ---------------------------------------------------------------- txAdmin web API (account in config_server.lua)
+    local API = TX.Api or {}
+    local api = { cookie = nil, csrf = nil, blockedUntil = 0, ok = false, error = nil, lastSync = nil,
+        imported = 0, lifted = 0, running = false, skipped = {} }
+
+    local function urlenc(v)
+        return (tostring(v):gsub('[^%w%-_%.~]', function(c) return ('%%%02X'):format(c:byte()) end))
+    end
+
+    local function request(method, path, body)
+        local headers = { ['Content-Type'] = 'application/json', ['Accept'] = 'application/json' }
+        if api.cookie then headers['Cookie'] = api.cookie end
+        if api.csrf then headers['X-TxAdmin-CsrfToken'] = api.csrf end
+        local p = promise.new()
+        PerformHttpRequest((API.Url or ''):gsub('/+$', '') .. path, function(status, text, hdrs)
+            p:resolve({ status = tonumber(status) or 0, body = text, headers = hdrs or {} })
+        end, method, body and json.encode(body) or '', headers)
+        local r = Citizen.Await(p)
+        local ok, data = pcall(json.decode, r.body or '')
+        r.data = (ok and type(data) == 'table') and data or nil
+        return r
+    end
+
+    --- session cookie "txa:sess:<hash>=<uuid>" from the login answer
+    local function sessionCookie(hdrs)
+        for k, v in pairs(hdrs) do
+            if tostring(k):lower() == 'set-cookie' then
+                local lines = type(v) == 'table' and v or { tostring(v) }
+                for _, line in ipairs(lines) do
+                    local c = tostring(line):match('(txa:sess[^=;,%s]*=[%w%-]+)')
+                    if c then return c end
+                end
+            end
+        end
+    end
+
+    local function fail(msg)
+        api.ok, api.error = false, msg
+        print(('^1[%s] txAdmin: %s^7'):format(RES, msg))
+        return false
+    end
+
+    local function login()
+        if os.time() < api.blockedUntil then return false end
+        if (API.Username or '') == '' or (API.Password or '') == '' then
+            return fail(_L('tx_api_no_account'))
+        end
+        api.cookie, api.csrf = nil, nil
+        local r = request('POST', '/auth/password', { username = API.Username, password = API.Password })
+        if r.status == 0 then
+            api.blockedUntil = os.time() + 60
+            return fail(_L('tx_api_unreachable', API.Url))
+        end
+        if not r.data then
+            api.blockedUntil = os.time() + 300
+            return fail(_L('tx_api_bad_answer', r.status))
+        end
+        if r.data.error then
+            local e = tostring(r.data.error)
+            -- wrong password: wait 15 min so txAdmin does not block the login for everyone
+            api.blockedUntil = os.time() + ((e:find('Wrong') or e:find('Too many')) and 900 or 300)
+            return fail(_L('tx_api_login_failed', e))
+        end
+        api.cookie, api.csrf = sessionCookie(r.headers), r.data.csrfToken
+        if not api.cookie or not api.csrf then
+            api.blockedUntil = os.time() + 300
+            return fail(_L('tx_api_no_session'))
+        end
+        api.ok, api.error, api.admin = true, nil, r.data.name or API.Username
+        local perms = r.data.permissions or {}
+        api.canBan = TableHas(perms, 'all_permissions') or TableHas(perms, 'players.ban')
+        print(('^2[%s] txAdmin: angemeldet als %s%s^7'):format(RES, api.admin, api.canBan and '' or (' – ' .. _L('tx_api_no_ban_perm'))))
+        return true
+    end
+
+    --- request with session; logs in again when txAdmin ended the session
+    local function call(method, path, body)
+        if not api.cookie and not login() then return nil end
+        local r = request(method, path, body)
+        if r.data and r.data.logout then
+            if not login() then return nil end
+            r = request(method, path, body)
+        end
+        if r.status == 0 then fail(_L('tx_api_unreachable', API.Url)); return nil end
+        return r
+    end
+
+    local function knownTxBans()
+        local out = {}
+        for _, r in ipairs(MySQL.query.await(('SELECT id, ref, active FROM `%s_bans` WHERE source = \'txadmin\' AND ref IS NOT NULL'):format(T)) or {}) do
+            out[r.ref] = r
+        end
+        return out
+    end
+
+    --- import one txAdmin ban action (full data incl. identifiers)
+    local function importAction(id)
+        local r = call('GET', '/history/action?id=' .. urlenc(id))
+        local a = r and r.data and r.data.action
+        if type(a) ~= 'table' or a.type ~= 'ban' then return false end
+        local ids, tokens = {}, {}
+        for _, x in ipairs(a.ids or {}) do ids[#ids + 1] = x end
+        for _, x in ipairs(a.hwids or {}) do tokens[#tokens + 1] = x end
+        if #ids == 0 and #tokens == 0 then return false end
+        local exp = tonumber(a.expiration)
+        if exp and exp > 1e12 then exp = math.floor(exp / 1000) end
+        local name = type(a.playerName) == 'string' and a.playerName or _L('tx_ids_only')
+        local admin = tostring(a.author or 'txAdmin') .. ' (txAdmin)'
+        if VR.HasActiveBan(ids, tokens) then return false end
+        local b = VR.CreateBan({ name = name, ids = ids, tokens = tokens, reason = tostring(a.reason or '-'), admin = admin,
+            expires = exp, source = 'txadmin', ref = tostring(a.id) })
+        VR.Log('Bans', _L('log_tx_title'), _L('log_tx', name, tostring(a.reason or '-'), admin, exp and VR.Fmt(exp) or _L('permanent')))
+        return b ~= nil
+    end
+
+    --- reads every ban from txAdmin, takes over new ones, lifts ours when revoked there
+    function VR.TxSync()
+        if not API.Enabled then return false, _L('tx_api_off') end
+        if api.running then return false, _L('tx_api_running') end
+        api.running = true
+        local ok, done, result = pcall(function()
+            local known = knownTxBans()
+            local baseline = GetResourceKvpInt('vr_tx_baseline')
+            if baseline == 0 then
+                baseline = API.ImportOld and 1 or os.time()
+                SetResourceKvpInt('vr_tx_baseline', baseline)
+            end
+            local imported, lifted, pages, offTs, offId = 0, 0, 0, nil, nil
+            repeat
+                local q = '/history/search?sortingKey=timestamp&sortingDesc=true&filterbyType=ban'
+                if offTs then q = q .. '&offsetParam=' .. offTs .. '&offsetActionId=' .. urlenc(offId) end
+                local r = call('GET', q)
+                if not r then return false end
+                if not r.data or type(r.data.history) ~= 'table' then
+                    fail(_L('tx_api_bad_answer', r.status) .. (r.data and r.data.error and (' · ' .. tostring(r.data.error)) or ''))
+                    return false
+                end
+                for _, a in ipairs(r.data.history) do
+                    local k = known[a.id]
+                    if a.isRevoked or a.banExpiration == 'expired' then
+                        if k and k.active == 1 and a.isRevoked and TX.MirrorRevokes then
+                            VR.Unban(0, k.id, true, true)
+                            VR.Log('Bans', _L('log_unban_title'), _L('log_tx_revoked', k.id, 'txAdmin'))
+                            lifted = lifted + 1
+                        end
+                    elseif not k and not api.skipped[a.id] and (tonumber(a.timestamp) or 0) >= baseline then
+                        if importAction(a.id) then imported = imported + 1 else api.skipped[a.id] = true end
+                    end
+                    offTs, offId = a.timestamp, a.id
+                end
+                pages = pages + 1
+            until r.data.hasReachedEnd or pages >= 50
+            api.ok, api.error, api.lastSync = true, nil, os.time()
+            api.imported, api.lifted = api.imported + imported, api.lifted + lifted
+            if imported > 0 or lifted > 0 then
+                print(('^2[%s] txAdmin-Abgleich: %d Bans übernommen, %d aufgehoben^7'):format(RES, imported, lifted))
+            end
+            return true, { imported = imported, lifted = lifted }
+        end)
+        api.running = false
+        if not ok then fail(tostring(done)); return false, api.error end
+        if not done then return false, api.error or _L('tx_api_bad_answer', '?') end
+        return true, result
+    end
+
+    --- unban in the menu → revoke in txAdmin
+    function VR.TxRevoke(actionId, admin)
+        if not API.Enabled or not API.RevokeInTx then return end
+        local r = call('POST', '/history/revokeAction', { actionId = actionId })
+        if r and r.data and r.data.error then
+            print(('^3[%s] txAdmin: Ban %s konnte nicht aufgehoben werden: %s^7'):format(RES, actionId, tostring(r.data.error)))
+        elseif r then
+            VR.Log('Bans', _L('log_unban_title'), _L('log_tx_revoked_by_menu', actionId, VR.Who(admin)))
+        end
+    end
+
+    function VR.TxStatus()
+        return { enabled = API.Enabled == true, ok = api.ok, error = api.error, admin = api.admin, canBan = api.canBan,
+            lastSync = api.lastSync, imported = api.imported, lifted = api.lifted, url = API.Url, interval = API.Interval }
+    end
+
+    if API.Enabled then
+        CreateThread(function()
+            Wait(8000)
+            while true do
+                VR.TxSync()
+                Wait(math.max(1, tonumber(API.Interval) or 3) * 60000)
+            end
+        end)
+    end
+
+    -- console: vr_txsync → check now and print the result
+    RegisterCommand('vr_txsync', function(src)
+        if src ~= 0 then return end
+        CreateThread(function()
+            local ok, res = VR.TxSync()
+            if ok then print(('[%s] txAdmin-Abgleich ok: %d übernommen, %d aufgehoben'):format(RES, res.imported, res.lifted))
+            else print(('[%s] txAdmin-Abgleich fehlgeschlagen: %s'):format(RES, tostring(res))) end
+        end)
+    end, true)
 end
 
 -- ═══════════════════════════════════════════════════════════════ WARNS
@@ -1282,6 +1491,12 @@ do
         return true
     end }
     A.bans = { 'ban', function() return true, VR.BanList() end }
+    A.txstatus = { 'ban', function() return true, VR.TxStatus() end }
+    A.txsync = { 'ban', function()
+        local ok, res = VR.TxSync()
+        if not ok then return false, res end
+        return true, { status = VR.TxStatus(), imported = res.imported, lifted = res.lifted }
+    end }
     A.unban = { 'unban', function(src, d)
         local id = tonumber(d and d.id)
         if not id then return false, _L('invalid') end

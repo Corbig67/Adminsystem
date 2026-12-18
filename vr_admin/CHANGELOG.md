@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.3.0
+- txAdmin-Account in config_server.lua: das Menü meldet sich im txAdmin-Webpanel an und übernimmt alle txAdmin-Bans
+  (auch alte und offline gemachte), hebt im Menü aufgehobene txAdmin-Bans auch in txAdmin auf
+- Bans → txAdmin: Verbindungsstatus, letzter Abgleich, Knopf „Jetzt abgleichen"
+- Konsolenbefehl vr_txsync, Konsolenmeldung bei jedem empfangenen txAdmin-Ban
+
 ## 2.2.0
 - Discord-Profilbilder neben allen Spielern, unten neben dem eigenen Namen, im Teamchat und bei Fraktionen
 - Bans: neue Bereiche Admin-Menü / Anticheat / txAdmin, jeder Ban merkt sich seine Quelle

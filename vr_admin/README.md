@@ -1,4 +1,4 @@
-# vr_admin 2.2 · Admin-Menü für ESX · Pendura Roleplay
+# vr_admin 2.3 · Admin-Menü für ESX · Pendura Roleplay
 
 Admin-Menü mit Live-Spielerliste, Tickets & Rückerstattungen, Teamchat, Highteam-Live-Konsole,
 Whitelist, Discord-Rollen-Sync, Connect-Karte mit Checkpoints und Warteschlange.
@@ -69,7 +69,12 @@ Die Ban-Seite hat vier Bereiche: **Alle**, **Admin-Menü**, **Anticheat**, **txA
   `exports.vr_admin:AnticheatBan(source, reason, details)`.
 - **txAdmin** (`ServerConfig.TxAdmin`): Banns aus txAdmin werden mit Identifiern und Hardware-IDs übernommen
   (Admin „Name (txAdmin)"). Hebt jemand den Ban in txAdmin auf, wird er auch im Menü aufgehoben.
-  Umgekehrt geht das nicht: Wer einen txAdmin-Ban im Menü aufhebt, muss ihn auch in txAdmin aufheben.
+- **txAdmin-Account** (`ServerConfig.TxAdmin.Api`, empfohlen): Mit Benutzername und Passwort meldet sich das Menü
+  selbst im txAdmin-Webpanel an und liest alle Bans von dort, auch alte, Offline-Bans und Bans, die gemacht wurden,
+  während das Menü nicht lief. Abgleich alle `Interval` Minuten, sofort über „Jetzt abgleichen" im Bereich txAdmin
+  oder in der Server-Konsole mit `vr_txsync`. Ein txAdmin-Ban, der im Menü aufgehoben wird, wird dann auch in txAdmin
+  aufgehoben. Am besten in txAdmin einen eigenen Admin (z. B. `adminmenu`) nur mit dem Recht „Ban Players" anlegen.
+  Ohne Account gilt: Wer einen txAdmin-Ban im Menü aufhebt, muss ihn auch in txAdmin aufheben.
 
 ## Verwarnungen
 

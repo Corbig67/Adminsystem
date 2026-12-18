@@ -67,8 +67,25 @@ ServerConfig.AllowIngameSettings = true
 ServerConfig.TxAdmin = {
     ImportBans    = true,   -- txAdmin ban → also a ban in the menu (admin shows as "Name (txAdmin)")
     MirrorRevokes = true,   -- ban lifted in txAdmin → lifted in the menu too
+
+    --[[ txAdmin account (recommended)
+         With an account the menu logs into the txAdmin web panel itself and reads ALL bans from there:
+         also old ones, offline bans and bans made while this resource was not running.
+         Unbanning a txAdmin ban in the menu then also lifts it in txAdmin.
+
+         Best practice: create a separate admin in txAdmin → Admins → "Add Admin", e.g. "adminmenu",
+         set a password and give it only the permission "Ban Players" (players.ban).
+         This file is never sent to players.                                                          ]]
+    Api = {
+        Enabled    = false,
+        Url        = 'http://127.0.0.1:40120',   -- txAdmin address as seen from the server (usually 127.0.0.1 + txAdmin port)
+        Username   = '',
+        Password   = '',
+        Interval   = 3,       -- minutes between two automatic checks
+        ImportOld  = true,    -- first check also takes over bans that existed before (false = only new ones)
+        RevokeInTx = true,    -- unban of a txAdmin ban in the menu → also lifted in txAdmin
+    },
 }
--- Note: lifting a txAdmin ban in the menu does NOT lift it in txAdmin – do that in txAdmin.
 
 ---------------------------------------------------------------- Bans from the anticheat (ElectronAC)
 --[[ When ElectronAC bans someone, the ban is taken over by the menu:

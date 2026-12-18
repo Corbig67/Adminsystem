@@ -5,7 +5,7 @@ lua54 'yes'
 name 'vr_admin'
 description 'Admin menu · team chat · live console · whitelist · Discord role sync · connect card · queue'
 author 'Corbig'
-version '2.2.0'
+version '2.3.0'
 
 dependencies {
     'es_extended',
