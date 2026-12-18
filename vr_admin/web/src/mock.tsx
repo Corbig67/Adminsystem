@@ -27,10 +27,15 @@ const RAW: [number, string, string, string, string, number, number, boolean?][] 
   [22, 'leaa', 'Lea Vogt', 'user', 'mechanic', 0, 58], [25, 'finn', 'Finn Brandt', 'user', 'taxi', 1, 77], [26, 'Sara P', 'Sara Pohl', 'user', 'unemployed', 0, 102],
 ]
 const job = (n: string) => JOBS.find((j) => j.name === n)!
+/** stand-in for Discord profile pictures (real ones come from cdn.discordapp.com) */
+const pic = (h: number, letter: string) => 'data:image/svg+xml;utf8,' + encodeURIComponent(
+  `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="hsl(${h},70%,58%)"/><stop offset="1" stop-color="hsl(${(h + 40) % 360},70%,32%)"/></linearGradient></defs><rect width="64" height="64" fill="url(#g)"/><circle cx="32" cy="25" r="11" fill="rgba(255,255,255,.85)"/><path d="M12 60c3-13 11-19 20-19s17 6 20 19z" fill="rgba(255,255,255,.85)"/><text x="50" y="58" font-size="13" font-family="Arial" font-weight="700" fill="rgba(0,0,0,.35)">${letter}</text></svg>`)
+const WITH_PIC: Record<number, number> = { 1: 52, 3: 300, 7: 200, 11: 140, 12: 330, 14: 20, 18: 215, 22: 270, 25: 90 }
 const players = RAW.map(([id, name, char, group, jobName, grade, ping, duty]) => {
   const j = job(jobName), g = G[group]
   return { id, name, char, group, groupLabel: g?.[0], groupColor: g?.[1], level: g?.[2] ?? 0, job: jobName, jobLabel: j.label,
-    grade: j.grades[grade].label, ping, duty: !!duty, money: 1200 + id * 333, bank: 14000 + id * 2711, discord: `3021${id}88012345` }
+    grade: j.grades[grade].label, ping, duty: !!duty, money: 1200 + id * 333, bank: 14000 + id * 2711, discord: `3021${id}88012345`,
+    avatar: WITH_PIC[id] != null ? pic(WITH_PIC[id], name[0]) : null }
 })
 const feed = [
   { category: 'Bans', title: 'Spieler gebannt', text: '**Admin:** Kxra (ID 3)\n**Spieler:** Modder123\n**Grund:** Modmenü', time: now() - 300 },
@@ -49,9 +54,11 @@ const tickets: { id: number; status: string; refundStatus: string; messages: Msg
   { id: 42, name: 'leaa', category: 'bug', text: 'Die Garage am Würfelpark lädt meine Fahrzeuge nicht.', status: 'open', refundStatus: 'none', created: now() - 9000, updated: now() - 9000, online: 22, messages: [] },
 ]
 const bans = [
-  { id: 31, name: 'Modder123', reason: 'Modmenü (Godmode, Teleport)', admin: 'Kxra', created: now() - 300, expires: null, active: true },
-  { id: 30, name: 'xXTrollXx', reason: 'Massen-RDM am Legion Square', admin: 'JoeyWave', created: now() - 2 * DAY, expires: now() + 5 * DAY, active: true },
-  { id: 27, name: 'Bennyy', reason: 'Beleidigung im Support', admin: 'Noah', created: now() - 20 * DAY, expires: now() - 13 * DAY, active: false },
+  { id: 33, name: 'xX_Nightcore', reason: 'Anti Noclip', admin: 'Anticheat', created: now() - 120, expires: null, active: true, source: 'anticheat', details: 'ElectronAC: NoClip detected (distance 48.2m in 0.4s)' },
+  { id: 32, name: 'DerBlauePeter', reason: 'Massen-RDM am Würfelpark', admin: 'Noah (txAdmin)', created: now() - 1800, expires: now() + 3 * DAY, active: true, source: 'txadmin', ref: 'BAAA-1234', details: '3 Tage' },
+  { id: 31, name: 'Modder123', reason: 'Anti Godmode', admin: 'Anticheat', created: now() - 300, expires: null, active: true, source: 'anticheat', details: 'ElectronAC: Godmode (health not decreasing)' },
+  { id: 30, name: 'xXTrollXx', reason: 'Massen-RDM am Legion Square', admin: 'JoeyWave', created: now() - 2 * DAY, expires: now() + 5 * DAY, active: true, source: 'menu' },
+  { id: 27, name: 'Bennyy', reason: 'Beleidigung im Support', admin: 'Noah', created: now() - 20 * DAY, expires: now() - 13 * DAY, active: false, source: 'menu' },
 ]
 const wl = [
   { identifier: 'discord:302199884455661122', name: 'NewPlayer_Tom', status: 'pending', added_by: null, updated: now() - 600 },
@@ -67,7 +74,7 @@ const consoleLines = [
   { c: 'script:pulse_core', m: '[pulse_core] gestartet · ESX ok · Datenbank ok' },
   { c: 'script:vr_admin', m: '[vr_admin] started · ESX ok · database ok · 5 groups' },
 ]
-const me = { id: 1, name: 'Noah', group: 'projektleitung', rank: 'Projektleitung', color: '#F0564F', level: 100, perms: ['*'], duty: true,
+const me = { id: 1, name: 'Noah', group: 'projektleitung', rank: 'Projektleitung', color: '#F0564F', level: 100, perms: ['*'], duty: true, avatar: pic(52, 'N'),
   whitelist: true, maintenance: false, console: true, restart: null as null | { at: number; reason: string } }
 
 const ok = (data: unknown) => ({ ok: true, data })
@@ -95,7 +102,7 @@ export function mockNui(event: string, d: any): unknown {
     }
     case 'jobs': return ok(JOBS)
     case 'factions': return ok(JOBS.map((j) => ({ name: j.name, label: j.label, grades: j.grades.length,
-      online: players.filter((p) => p.job === j.name).map((p) => ({ id: p.id, name: p.name, char: p.char, grade: p.grade, duty: p.duty })) }))
+      online: players.filter((p) => p.job === j.name).map((p) => ({ id: p.id, name: p.name, char: p.char, grade: p.grade, duty: p.duty, avatar: p.avatar })) }))
       .sort((a, b) => b.online.length - a.online.length))
     case 'tickets': return ok(tickets.filter((tk) => (x.filter === 'closed' ? tk.status === 'closed' : tk.status !== 'closed')))
     case 'ticket': return ok(tickets.find((tk) => tk.id === x.id))
@@ -114,7 +121,7 @@ export function mockNui(event: string, d: any): unknown {
     case 'restartCancel': me.restart = null; return ok(true)
     case 'warn': return ok({ count: 3 })
     case 'freeze': return ok({ frozen: true })
-    case 'teamchat': setTimeout(() => post('teamchat', { name: 'Noah', id: 1, rank: 'Projektleitung', color: '#F0564F', msg: x.msg, time: now() }), 100); return ok(true)
+    case 'teamchat': setTimeout(() => post('teamchat', { name: 'Noah', id: 1, rank: 'Projektleitung', color: '#F0564F', msg: x.msg, time: now(), avatar: me.avatar }), 100); return ok(true)
     default: return ok(true)
   }
 }
@@ -140,7 +147,7 @@ export function DevBar() {
       <button data-t="admin" onClick={() => openAdmin(locale)}>Admin-Menü</button>
       <button data-t="ticket" onClick={() => post('ticket', { tickets: tickets.slice(0, 2), locale, accent: ACCENT, server: SERVER, categories: ['question', 'bug', 'report', 'refund'], accounts: ['money', 'bank', 'black_money'] })}>Ticket (Spieler)</button>
       <button data-t="warn" onClick={() => post('warn', { reason: 'Fail-RP: Du hast die Geiselnahme ignoriert und bist einfach weggefahren.', admin: 'JoeyWave', count: 2, delay: 5, locale, accent: ACCENT, server: SERVER })}>Verwarnung</button>
-      <button data-t="tc" onClick={() => post('teamchat', { name: 'JoeyWave', id: 18, rank: 'Moderator', color: '#6EA8FF', msg: 'Kann jemand zur Bank kommen? Verdacht auf Modder.', time: now() })}>Teamchat</button>
+      <button data-t="tc" onClick={() => post('teamchat', { name: 'JoeyWave', id: 18, rank: 'Moderator', color: '#6EA8FF', msg: 'Kann jemand zur Bank kommen? Verdacht auf Modder.', time: now(), avatar: pic(215, 'J') })}>Teamchat</button>
       <button data-t="en" onClick={() => setLocale(locale === 'de' ? 'en' : 'de')}>{locale === 'de' ? 'English' : 'Deutsch'}</button>
       <button onClick={() => setShown(false)}>Leiste aus</button>
     </div>

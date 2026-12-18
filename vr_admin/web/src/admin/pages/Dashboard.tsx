@@ -1,3 +1,4 @@
+import { Avatar } from '../../components/Avatar'
 import { useEffect, useState } from 'react'
 import { req, useNuiEvent } from '../../lib/nui'
 import { t } from '../../lib/i18n'
@@ -47,7 +48,7 @@ export function Dashboard() {
             {staff.length ? staff.map((p) => (
               <div className="tr" key={p.id} style={{ gridTemplateColumns: `${u(44)} 1fr auto` }}>
                 <span className="idb">{p.id}</span>
-                <div className="name"><b>{p.name}</b><Rank p={p} /></div>
+                <div className="who"><Avatar src={p.avatar} name={p.name} /><div className="name"><b>{p.name}</b><Rank p={p} /></div></div>
                 {p.duty ? <span className="pill ok"><i className="dot" />{t('duty')}</span> : <span className="pill">{t('off_duty')}</span>}
               </div>
             )) : <Empty text={t('no_staff')} icon="shield" />}

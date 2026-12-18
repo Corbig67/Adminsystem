@@ -1,6 +1,6 @@
 /* Payloads exactly as server/server.lua and client/client.lua send them. */
 export type Me = {
-  id: number; name: string; group: string; rank?: string; color?: string; level: number; perms: string[]
+  id: number; name: string; group: string; rank?: string; color?: string; level: number; perms: string[]; avatar?: string | null
   duty: boolean; whitelist: boolean; maintenance: boolean; console: boolean; restart: Restart | null
 }
 export type Restart = { at: number; reason: string }
@@ -11,6 +11,7 @@ export type OpenData = {
 export type PlayerRow = {
   id: number; name: string; char?: string; group: string; groupLabel?: string; groupColor?: string; level: number
   job?: string; jobLabel?: string; grade?: string; ping: number; duty: boolean; money: number; bank: number; discord?: string
+  avatar?: string | null
 }
 export type Warn = { id: number; reason: string; admin: string; created: number }
 export type PlayerDetail = PlayerRow & {
@@ -23,8 +24,12 @@ export type Dashboard = {
   bans: number; warnsToday: number; whitelistPending?: number | null; feed: FeedEntry[]; restart: Restart | null
 }
 export type Job = { name: string; label: string; grades: { grade: number; label: string }[] }
-export type Faction = { name: string; label: string; grades: number; online: { id: number; name: string; char?: string; grade: string; duty: boolean }[] }
-export type Ban = { id: number; name: string; reason: string; admin: string; created: number; expires: number | null; active: boolean }
+export type Faction = { name: string; label: string; grades: number; online: { id: number; name: string; char?: string; grade: string; duty: boolean; avatar?: string | null }[] }
+export type BanSource = 'menu' | 'anticheat' | 'txadmin'
+export type Ban = {
+  id: number; name: string; reason: string; admin: string; created: number; expires: number | null; active: boolean
+  source: BanSource; ref?: string | null; details?: string | null
+}
 export type WlEntry = { identifier: string; name: string; status: 'pending' | 'accepted' | 'denied'; added_by?: string | null; updated: number }
 export type Resource = { name: string; state: string; protected: boolean; version?: string; author?: string }
 export type LogRow = { id: number; category: string; admin?: string; target?: string; text: string; created: number }
@@ -38,5 +43,5 @@ export type Ticket = {
 }
 export type TicketData = { tickets: Ticket[]; locale: string; accent?: string; server: string; categories: string[]; accounts: string[]; prefill?: { category?: string; text?: string } }
 export type WarnData = { reason: string; admin: string; count: number; delay: number; locale: string; accent?: string; server: string }
-export type TeamMsg = { name: string; id: number; rank: string; color: string; msg: string; time: number }
+export type TeamMsg = { name: string; id: number; rank: string; color: string; msg: string; time: number; avatar?: string | null }
 export type Push = { channel: 'players' | 'logs' | 'console' | 'tickets' | 'whitelist'; kind: string; data: unknown }

@@ -1,3 +1,4 @@
+import { Avatar } from '../../components/Avatar'
 import { u } from '../../lib/format'
 import { useEffect, useState } from 'react'
 import { req } from '../../lib/nui'
@@ -37,7 +38,7 @@ export function Factions() {
           {f.online.length ? f.online.map((m) => (
             <div className="tr" key={m.id} style={{ gridTemplateColumns: `${u(52)} 1fr 1fr ${u(90)} ${u(110)}` }}>
               <span className="idb">{m.id}</span>
-              <div className="name"><b>{m.name}</b><small>{m.char}</small></div>
+              <div className="who"><Avatar src={m.avatar} name={m.name} /><div className="name"><b>{m.name}</b><small>{m.char}</small></div></div>
               <span>{m.grade}</span>
               <span>{m.duty && <span className="pill ok">{t('duty')}</span>}</span>
               {has('teleport') ? <button className="btn sm" onClick={() => req('goto', { id: m.id }).then(() => fb.toast(t('done'), 'ok')).catch(fb.fail)}><Icon name="goto" />{t('a_goto')}</button> : <span />}

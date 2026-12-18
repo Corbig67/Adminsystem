@@ -196,4 +196,9 @@ Locales.de = {
     log_kill_title     = 'Kill',
     log_kill           = '%s hat %s getötet (%s).',
     log_death          = '%s ist gestorben.',
+    log_ac_title       = 'Anticheat-Ban übernommen',
+    log_ac             = '%s\n**Grund:** %s\n**Anticheat:** %s',
+    log_tx_title       = 'txAdmin-Ban übernommen',
+    log_tx             = '**Spieler:** %s\n**Grund:** %s\n**Admin:** %s\n**Bis:** %s',
+    log_tx_revoked     = 'Ban #%s wurde in txAdmin aufgehoben (%s).',
 }

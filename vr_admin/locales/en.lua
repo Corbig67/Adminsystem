@@ -186,4 +186,9 @@ Locales.en = {
     log_kill_title     = 'Kill',
     log_kill           = '%s killed %s (%s).',
     log_death          = '%s died.',
+    log_ac_title       = 'Anticheat ban taken over',
+    log_ac             = '%s\n**Reason:** %s\n**Anticheat:** %s',
+    log_tx_title       = 'txAdmin ban imported',
+    log_tx             = '**Player:** %s\n**Reason:** %s\n**Admin:** %s\n**Until:** %s',
+    log_tx_revoked     = 'Ban #%s was lifted in txAdmin (%s).',
 }

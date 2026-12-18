@@ -1,5 +1,12 @@
 # Changelog
 
+## 2.2.0
+- Discord-Profilbilder neben allen Spielern, unten neben dem eigenen Namen, im Teamchat und bei Fraktionen
+- Bans: neue Bereiche Admin-Menü / Anticheat / txAdmin, jeder Ban merkt sich seine Quelle
+- ElectronAC-Banns werden übernommen (Admin „Anticheat", Grund z. B. „Anti Noclip") und bei Electron aufgehoben
+- txAdmin-Banns werden übernommen, Aufhebungen in txAdmin werden gespiegelt
+- Datenbank: neue Spalten source / ref / details in vr_admin_bans (werden automatisch ergänzt)
+
 ## 2.1.0 · Pendura
 - Frontend komplett neu in React + TypeScript + Vite (Quellcode in `web/`, Build in `html/`)
 - Neues Design passend zum Pendura-Logo: Folien-Gelb, Chrom, Oliv-Rauch, Klingenform für aktive Elemente

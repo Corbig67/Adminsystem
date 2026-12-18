@@ -1,7 +1,8 @@
+import { Avatar } from '../../components/Avatar'
 import { useEffect, useState } from 'react'
 import { req } from '../../lib/nui'
 import { t } from '../../lib/i18n'
-import { date, initial, money, pingClass, u } from '../../lib/format'
+import { date, money, pingClass, u } from '../../lib/format'
 import { Icon } from '../../components/Icon'
 import { Empty, Loading, useAutoFocus, useFeedback } from '../../components/Feedback'
 import { useAdmin } from '../context'
@@ -35,7 +36,7 @@ export function Players() {
             <div key={p.id} className={'tr click' + (p.id === sel ? ' sel' : '')} onClick={() => setSel(p.id)} role="button" tabIndex={0}
               onKeyDown={(e) => { if (e.key === 'Enter') setSel(p.id) }}>
               <span className="idb">{p.id}</span>
-              <div className="name"><b>{p.name}</b><small>{p.char || '–'}</small></div>
+              <div className="who"><Avatar src={p.avatar} name={p.name} /><div className="name"><b>{p.name}</b><small>{p.char || '–'}</small></div></div>
               <div className="name"><b>{p.jobLabel || '–'}</b><small>{p.grade}</small></div>
               <div><Rank p={p} /></div>
               <span className={pingClass(p.ping)}>{p.ping}</span>
@@ -101,7 +102,7 @@ function Drawer({ id }: { id: number }) {
   return (
     <>
       <div className="pd-head">
-        <span className="pd-av">{initial(d.name)}</span>
+        <Avatar src={d.avatar} name={d.name} size="lg" />
         <div style={{ minWidth: 0, flex: 1 }}>
           <b>{d.name} <span className="idb">#{d.id}</span></b>
           <small>{d.char || '–'}, {d.jobLabel || '–'} ({d.grade})</small>

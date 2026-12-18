@@ -62,6 +62,44 @@ ServerConfig.Security = {
 -- Save values from "Management → Settings" in the menu (they override the config)
 ServerConfig.AllowIngameSettings = true
 
+---------------------------------------------------------------- Bans from txAdmin
+-- Bans made in txAdmin are copied into the menu (Bans → txAdmin) with the same identifiers and hardware IDs.
+ServerConfig.TxAdmin = {
+    ImportBans    = true,   -- txAdmin ban → also a ban in the menu (admin shows as "Name (txAdmin)")
+    MirrorRevokes = true,   -- ban lifted in txAdmin → lifted in the menu too
+}
+-- Note: lifting a txAdmin ban in the menu does NOT lift it in txAdmin – do that in txAdmin.
+
+---------------------------------------------------------------- Bans from the anticheat (ElectronAC)
+--[[ When ElectronAC bans someone, the ban is taken over by the menu:
+       a ban with admin "Anticheat" and a readable reason ("Anti Noclip") is created (Bans → Anticheat),
+       ElectronAC's own ban is lifted (exports.ElectronAC:removeBan), its original reason is kept as detail.
+     How it is noticed (ElectronAC has no "player banned" event):
+       - a player leaves the server  → exports.ElectronAC:getPlayerBans(identifiers) is checked
+       - a player connects           → same check (catches bans made while vr_admin was stopped)
+     Own scripts / Electron security rules can also report a ban directly:
+       exports.vr_admin:AnticheatBan(source, reason, details)   or   TriggerEvent('vr_admin:anticheatBan', source, reason, details) ]]
+ServerConfig.Anticheat = {
+    Enabled  = true,
+    Resource = 'ElectronAC',     -- folder name of the anticheat (exports are always called on "ElectronAC")
+    Admin    = 'Anticheat',      -- shown as admin of these bans
+    Replace  = true,             -- lift ElectronAC's own ban after taking it over
+    Hours    = 0,                -- 0 = permanent
+    CheckDelay = 1500,           -- ms after a player left before ElectronAC is asked (ban must be saved first)
+
+    -- words in the ElectronAC reason → reason in the menu (first match wins, checked lower case)
+    Detections = {
+        { 'noclip', 'Anti Noclip' },         { 'godmode', 'Anti Godmode' },       { 'god mode', 'Anti Godmode' },
+        { 'invisible', 'Anti Invisible' },   { 'teleport', 'Anti Teleport' },     { 'speed', 'Anti Speedhack' },
+        { 'freecam', 'Anti Freecam' },       { 'spectat', 'Anti Spectate' },      { 'aimbot', 'Anti Aimbot' },
+        { 'silent', 'Anti Silent Aim' },     { 'weapon', 'Anti Weapon Spawn' },   { 'explosion', 'Anti Explosion' },
+        { 'vehicle', 'Anti Vehicle Spawn' }, { 'ped', 'Anti Ped Spawn' },         { 'object', 'Anti Object Spawn' },
+        { 'inject', 'Anti Injection' },      { 'menu', 'Anti Mod-Menü' },         { 'executor', 'Anti Executor' },
+        { 'resource', 'Anti Resource Stop' },{ 'event', 'Anti Event Trigger' },   { 'blacklist', 'Anti Blacklist' },
+    },
+    DefaultReason = 'Anticheat',
+}
+
 ---------------------------------------------------------------- Bans
 ServerConfig.Bans = {
     UseTokens          = true,          -- also ban hardware tokens

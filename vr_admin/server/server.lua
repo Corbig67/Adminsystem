@@ -229,6 +229,12 @@ do
             print('^1[vr_admin] Could not create the database tables: ' .. tostring(err) .. '^7')
             return
         end
+        -- columns added in 2.2 (where the ban came from); errors = column already exists
+        for _, col in ipairs({
+            "`source` VARCHAR(20) NOT NULL DEFAULT 'menu'", '`ref` VARCHAR(64) NULL', '`details` TEXT NULL',
+        }) do
+            pcall(MySQL.query.await, ('ALTER TABLE `%s_bans` ADD COLUMN %s'):format(T, col))
+        end
         VR.DBReady = true
         if SC.AllowIngameSettings then
             for _, r in ipairs(MySQL.query.await(('SELECT k, v FROM `%s_settings`'):format(T)) or {}) do
@@ -317,6 +323,7 @@ do
             ping = GetPlayerPing(src), duty = Player(src).state.vrDuty == true,
             money = money, bank = bank,
             discord = ids.discord and ids.discord:sub(9) or nil,
+            avatar = ids.discord and VR.Avatar(ids.discord:sub(9)) or nil,
         }
     end
 
@@ -362,7 +369,8 @@ do
                 local okI, ids = pcall(json.decode, r.identifiers or '[]')
                 local okT, tokens = pcall(json.decode, r.tokens or '[]')
                 bans[#bans + 1] = { id = r.id, name = r.name, reason = r.reason, admin = r.admin, expires = r.expires,
-                    created = r.created, ids = toSet(okI and ids or {}), tokens = toSet(okT and tokens or {}),
+                    created = r.created, source = r.source or 'menu', ref = r.ref,
+                    ids = toSet(okI and ids or {}), tokens = toSet(okT and tokens or {}),
                     idList = okI and ids or {}, tokenList = okT and tokens or {} }
             end
         end
@@ -421,38 +429,180 @@ do
         return (msg:gsub('{(%w+)}', function(k) return rep[k] or ('{' .. k .. '}') end))
     end
 
-    --- hours = 0 → permanent
+    --[[ Core of every ban (menu, txAdmin, anticheat).
+         o = { name, ids, tokens, reason, admin (name), expires (unix | nil), source ('menu'|'txadmin'|'anticheat'),
+               ref (txAdmin action id …), details } ]]
+    function VR.CreateBan(o)
+        local now = os.time()
+        local ids, tokens = {}, {}
+        for _, id in ipairs(o.ids or {}) do if not ignored(id) then ids[#ids + 1] = id end end
+        for _, tk in ipairs(o.tokens or {}) do tokens[#tokens + 1] = tk end
+        local id = MySQL.insert.await(('INSERT INTO `%s_bans` (name, identifiers, tokens, reason, admin, created, expires, source, ref, details) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'):format(T),
+            { o.name, json.encode(ids), json.encode(tokens), o.reason, o.admin, now, o.expires, o.source or 'menu', o.ref, o.details })
+        local b = { id = id, name = o.name, reason = o.reason, admin = o.admin, expires = o.expires, created = now,
+            source = o.source or 'menu', ref = o.ref, ids = toSet(ids), tokens = toSet(tokens), idList = ids, tokenList = tokens }
+        bans[#bans + 1] = b
+        VR.Push('players', 'bans', true)
+        return b
+    end
+
+    --- menu ban of an online player · hours = 0 → permanent
     function VR.Ban(admin, target, reason, hours)
         local ids, tokens = VR.Fingerprint(target)
-        local now = os.time()
-        local expires = (hours and hours > 0) and (now + math.floor(hours * 3600)) or nil
-        local adminName = admin == 0 and _L('console') or VR.Name(admin)
-        local id = MySQL.insert.await(('INSERT INTO `%s_bans` (name, identifiers, tokens, reason, admin, created, expires) VALUES (?, ?, ?, ?, ?, ?, ?)'):format(T),
-            { VR.Name(target), json.encode(ids), json.encode(tokens), reason, adminName, now, expires })
-        local b = { id = id, name = VR.Name(target), reason = reason, admin = adminName, expires = expires, created = now,
-            ids = toSet(ids), tokens = toSet(tokens), idList = ids, tokenList = tokens }
-        bans[#bans + 1] = b
+        local expires = (hours and hours > 0) and (os.time() + math.floor(hours * 3600)) or nil
+        local b = VR.CreateBan({ name = VR.Name(target), ids = ids, tokens = tokens, reason = reason,
+            admin = admin == 0 and _L('console') or VR.Name(admin), expires = expires, source = 'menu' })
         VR.Log('Bans', _L('log_ban_title'), _L('log_ban', VR.Who(admin), VR.Who(target), reason,
             expires and VR.Fmt(expires) or _L('permanent')), admin, target)
         DropPlayer(target, VR.BanMessage(b))
         return b
     end
 
-    function VR.Unban(admin, banId)
+    --- already banned (same identifiers / tokens, still active)?
+    function VR.HasActiveBan(ids, tokens) return VR.FindBan(ids or {}, tokens or {}) end
+
+    function VR.BanById(banId)
+        for _, b in ipairs(bans) do if b.id == banId then return b end end
+    end
+
+    function VR.Unban(admin, banId, quiet)
+        local b = VR.BanById(banId)
         MySQL.update.await(('UPDATE `%s_bans` SET active = 0 WHERE id = ?'):format(T), { banId })
         for i = #bans, 1, -1 do if bans[i].id == banId then table.remove(bans, i) end end
-        VR.Log('Bans', _L('log_unban_title'), _L('log_unban', VR.Who(admin), banId), admin)
+        if not quiet then VR.Log('Bans', _L('log_unban_title'), _L('log_unban', VR.Who(admin), banId), admin) end
+        return b
     end
 
     function VR.BanList()
         local out = {}
-        for _, r in ipairs(MySQL.query.await(('SELECT id, name, reason, admin, created, expires, active FROM `%s_bans` ORDER BY id DESC LIMIT 300'):format(T)) or {}) do
+        for _, r in ipairs(MySQL.query.await(('SELECT id, name, reason, admin, created, expires, active, source, ref, details FROM `%s_bans` ORDER BY id DESC LIMIT 500'):format(T)) or {}) do
             local expired = r.expires and r.expires <= os.time()
             out[#out + 1] = { id = r.id, name = r.name, reason = r.reason, admin = r.admin, created = r.created,
-                expires = r.expires, active = r.active == 1 and not expired }
+                expires = r.expires, active = r.active == 1 and not expired, source = r.source or 'menu', ref = r.ref, details = r.details }
         end
         return out
     end
+end
+
+-- ═══════════════════════════════════════════════════════════════ EXTERNAL BANS (txAdmin, anticheat)
+do
+    local AC, TX = SC.Anticheat, SC.TxAdmin
+
+    --- creates the ban unless the player is already banned → ban | nil
+    local function takeOver(o, logTitle, logText)
+        if VR.HasActiveBan(o.ids, o.tokens) then return nil end
+        local b = VR.CreateBan(o)
+        VR.Log('Bans', logTitle, logText)
+        return b
+    end
+
+    --- readable reason from the anticheat text ("NoClip detected" → "Anti Noclip")
+    function VR.DetectionReason(text)
+        local low = tostring(text or ''):lower()
+        for _, d in ipairs(AC.Detections or {}) do
+            if low:find(d[1], 1, true) then return d[2] end
+        end
+        return AC.DefaultReason
+    end
+
+    ---------------------------------------------------------------- anticheat (ElectronAC)
+    local function acRunning() return AC.Enabled and GetResourceState(AC.Resource) == 'started' end
+    local function hours() return (AC.Hours or 0) > 0 and os.time() + AC.Hours * 3600 or nil end
+
+    --- ElectronAC ban records for these identifiers (exports are always called on "ElectronAC")
+    local function electronBans(ids)
+        if not acRunning() or #ids == 0 then return {} end
+        local ok, list = pcall(function() return exports['ElectronAC']:getPlayerBans(ids) end)
+        if not ok then print('^1[vr_admin] ElectronAC getPlayerBans: ' .. tostring(list) .. '^7') return {} end
+        return type(list) == 'table' and list or {}
+    end
+
+    local function removeElectronBan(banId)
+        if not AC.Replace or not banId then return end
+        local ok, err = pcall(function() exports['ElectronAC']:removeBan(tostring(banId)) end)
+        if not ok then print('^1[vr_admin] ElectronAC removeBan ' .. tostring(banId) .. ': ' .. tostring(err) .. '^7') end
+    end
+
+    --[[ Takes over every ElectronAC ban of these identifiers → our ban (new or already existing) | nil
+         name / ids / tokens describe the player (online or just left). ]]
+    function VR.TakeOverAnticheat(name, ids, tokens, src)
+        local result = nil
+        for _, rec in ipairs(electronBans(ids)) do
+            local raw = tostring(rec.reason or '')
+            local det = rec.details and tostring(rec.details) or nil
+            local allIds = {}
+            for _, id in ipairs(ids) do allIds[#allIds + 1] = id end
+            for _, id in ipairs(type(rec.identifiers) == 'table' and rec.identifiers or {}) do
+                if type(id) == 'string' and not TableHas(allIds, id) then allIds[#allIds + 1] = id end
+            end
+            local label = VR.DetectionReason(raw .. ' ' .. (det or ''))
+            local b = takeOver({ name = rec.name or name, ids = allIds, tokens = tokens, reason = label, admin = AC.Admin,
+                expires = hours(), source = 'anticheat', ref = rec.banId and tostring(rec.banId) or nil,
+                details = (raw ~= '' and raw or nil) and (raw .. (det and (' · ' .. det) or '')) or det },
+                _L('log_ac_title'), _L('log_ac', src and VR.Who(src) or tostring(rec.name or name), label, raw .. (det and (' · ' .. det) or '')))
+            result = result or b or VR.HasActiveBan(allIds, tokens)
+            removeElectronBan(rec.banId)
+        end
+        return result
+    end
+
+    -- left the server → did ElectronAC ban him?
+    AddEventHandler('playerDropped', function()
+        if not acRunning() then return end
+        local src = source
+        local name = VR.Name(src)
+        local ids, tokens = VR.Fingerprint(src)
+        SetTimeout(AC.CheckDelay or 1500, function() VR.TakeOverAnticheat(name, ids, tokens) end)
+    end)
+
+    -- direct report from own scripts / Electron security rules ("Trigger event")
+    local function anticheatBan(src, reason, details)
+        src = tonumber(src)
+        if not AC.Enabled or not src or not GetPlayerName(src) then return false end
+        local raw = tostring(reason or '')
+        local det = details ~= nil and (type(details) == 'table' and json.encode(details) or tostring(details)) or nil
+        local ids, tokens = VR.Fingerprint(src)
+        local label = VR.DetectionReason(raw .. ' ' .. (det or ''))
+        local b = takeOver({ name = VR.Name(src), ids = ids, tokens = tokens, reason = label, admin = AC.Admin, expires = hours(),
+            source = 'anticheat', details = raw ~= '' and (raw .. (det and (' · ' .. det) or '')) or det },
+            _L('log_ac_title'), _L('log_ac', VR.Who(src), label, raw)) or VR.HasActiveBan(ids, tokens)
+        for _, rec in ipairs(electronBans(ids)) do removeElectronBan(rec.banId) end
+        if b then DropPlayer(src, VR.BanMessage(b)) end
+        return b ~= nil
+    end
+    exports('AnticheatBan', anticheatBan)
+    AddEventHandler('vr_admin:anticheatBan', function(src, reason, details) anticheatBan(src, reason, details) end)   -- server only
+
+    ---------------------------------------------------------------- txAdmin
+    AddEventHandler('txAdmin:events:playerBanned', function(e)
+        if not TX.ImportBans or type(e) ~= 'table' then return end
+        local ids, tokens = {}, {}
+        for _, id in ipairs(e.targetIds or {}) do ids[#ids + 1] = id end
+        for _, hw in ipairs(e.targetHwids or {}) do tokens[#tokens + 1] = hw end
+        local net = tonumber(e.targetNetId)
+        if net and GetPlayerName(net) then   -- online: take everything we can see too
+            local fi, ft = VR.Fingerprint(net)
+            for _, id in ipairs(fi) do if not TableHas(ids, id) then ids[#ids + 1] = id end end
+            for _, tk in ipairs(ft) do if not TableHas(tokens, tk) then tokens[#tokens + 1] = tk end end
+        end
+        if #ids == 0 and #tokens == 0 then return end
+        local exp = tonumber(e.expiration)
+        if exp and exp > 1e12 then exp = math.floor(exp / 1000) end
+        local admin = tostring(e.author or 'txAdmin') .. ' (txAdmin)'
+        local name = tostring(e.targetName or '?')
+        takeOver({ name = name, ids = ids, tokens = tokens, reason = tostring(e.reason or '-'), admin = admin,
+            expires = exp, source = 'txadmin', ref = e.actionId and tostring(e.actionId) or nil,
+            details = e.durationTranslated and tostring(e.durationTranslated) or nil },
+            _L('log_tx_title'), _L('log_tx', name, tostring(e.reason or '-'), admin, exp and VR.Fmt(exp) or _L('permanent')))
+    end)
+
+    AddEventHandler('txAdmin:events:actionRevoked', function(e)
+        if not TX.MirrorRevokes or type(e) ~= 'table' or e.actionType ~= 'ban' or not e.actionId then return end
+        for _, r in ipairs(MySQL.query.await(('SELECT id FROM `%s_bans` WHERE source = \'txadmin\' AND ref = ? AND active = 1'):format(T), { tostring(e.actionId) }) or {}) do
+            VR.Unban(0, r.id, true)
+            VR.Log('Bans', _L('log_unban_title'), _L('log_tx_revoked', r.id, tostring(e.revokedBy or 'txAdmin')))
+        end
+    end)
 end
 
 -- ═══════════════════════════════════════════════════════════════ WARNS
@@ -674,6 +824,36 @@ do
             cache[discordId] = { t = os.time(), ok = ok, member = member, err = err }
             cb(ok, member, err)
         end, 'GET', '', { Authorization = 'Bot ' .. D.BotToken })
+    end
+
+    --[[ Discord profile pictures (bot token only, the guild is not needed).
+         Fetched once per player, kept 6 h. Without a token every player shows the initial instead. ]]
+    local avatars, pending = {}, {}   -- [discordId] = { url | false, t }
+    function VR.Avatar(discordId)
+        if not discordId then return nil end
+        local c = avatars[discordId]
+        if c and os.time() - c.t < 6 * 3600 then return c.url or nil end
+        if D.BotToken == '' or pending[discordId] then return c and c.url or nil end
+        pending[discordId] = true
+        PerformHttpRequest(('https://discord.com/api/v10/users/%s'):format(discordId), function(status, body)
+            pending[discordId] = nil
+            local url = false
+            if status == 200 then
+                local okDec, u = pcall(json.decode, body or '')
+                if okDec and u then
+                    if u.avatar then
+                        local ext = tostring(u.avatar):sub(1, 2) == 'a_' and 'gif' or 'png'
+                        url = ('https://cdn.discordapp.com/avatars/%s/%s.%s?size=128'):format(discordId, u.avatar, ext)
+                    else
+                        -- default Discord avatar (new username system: (id >> 22) % 6)
+                        local n = tonumber(discordId:sub(1, 15)) or 0
+                        url = ('https://cdn.discordapp.com/embed/avatars/%d.png'):format(n % 6)
+                    end
+                end
+            end
+            avatars[discordId] = { url = url, t = os.time() }
+        end, 'GET', '', { Authorization = 'Bot ' .. D.BotToken })
+        return c and c.url or nil
     end
 
     function VR.DiscordMemberAwait(discordId)
@@ -912,7 +1092,9 @@ do
         msg = tostring(msg or ''):gsub('^%s+', ''):sub(1, 300)
         if msg == '' then return false end
         local g = VR.GroupDef(src)
+        local discord = VR.Ids(src).discord
         local data = { name = VR.Name(src), id = src, rank = g and g.label or '', color = g and g.color or Config.Accent,
+            avatar = discord and VR.Avatar(discord:sub(9)) or nil,
             msg = msg, time = os.time() }
         for _, s in ipairs(VR.StaffOnline('teamchat')) do TriggerClientEvent('vr_admin:teamchat', s, data) end
         if SC.Webhooks.TeamChat ~= '' then VR.Webhook('TeamChat', _L('log_teamchat_title'), ('**%s:** %s'):format(VR.Name(src), msg)) end
@@ -949,7 +1131,9 @@ do
     -- ----------------------------------------------------------------- profile / dashboard
     A.me = { 'menu', function(src)
         local g = VR.GroupDef(src)
+        local discord = VR.Ids(src).discord
         return true, { id = src, name = VR.Name(src), group = VR.Group(src), rank = g and g.label, color = g and g.color,
+            avatar = discord and VR.Avatar(discord:sub(9)) or nil,
             level = g and g.level or 0, perms = VR.Perms(src), duty = Player(src).state.vrDuty == true,
             whitelist = VR.WhitelistEnabled(), maintenance = VR.Settings.maintenance == true,
             console = SC.Console.Enabled, restart = VR.RestartState() }
@@ -1159,7 +1343,9 @@ do
             local x = ESX.GetPlayerFromId(s)
             if x and x.job then
                 members[x.job.name] = members[x.job.name] or {}
+                local dc = VR.Ids(s).discord
                 table.insert(members[x.job.name], { id = s, name = VR.Name(s), char = x.getName and x.getName() or nil,
+                    avatar = dc and VR.Avatar(dc:sub(9)) or nil,
                     grade = x.job.grade_label or x.job.grade, duty = Player(s).state.vrDuty == true })
             end
         end
@@ -1357,6 +1543,8 @@ end
 -- ═══════════════════════════════════════════════════════════════ ESX EVENTS & LOGS
 do
     AddEventHandler('esx:playerLoaded', function(src)
+        local dc = VR.Ids(src).discord
+        if dc then VR.Avatar(dc:sub(9)) end
         VR.UpdateTag(src)
         VR.SyncGroup(src)
         SetTimeout(5000, function() VR.PayPendingRefunds(src) end)
@@ -1367,7 +1555,11 @@ do
     -- tags for everyone already online (resource restart)
     CreateThread(function()
         Wait(2000)
-        for _, src in ipairs(VR.Online()) do VR.UpdateTag(src) end
+        for _, src in ipairs(VR.Online()) do
+            VR.UpdateTag(src)
+            local dc = VR.Ids(src).discord
+            if dc then VR.Avatar(dc:sub(9)) Wait(150) end
+        end
     end)
 
     AddEventHandler('playerDropped', function(reason)

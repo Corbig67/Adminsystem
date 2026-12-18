@@ -1,3 +1,4 @@
+import { Avatar } from '../../components/Avatar'
 import { useEffect, useRef, useState } from 'react'
 import { req } from '../../lib/nui'
 import { t } from '../../lib/i18n'
@@ -17,7 +18,7 @@ export function TeamChat() {
     <div className="tc-page">
       <div className="thread" ref={ref}>
         {history.length ? history.map((m, i) => (
-          <div className="tc-msg" key={i}><time>{time(m.time)}</time><span className="rank" style={{ color: m.color }}>{m.rank}</span> <b>{m.name}</b>: {m.msg}</div>
+          <div className="tc-msg" key={i}><time>{time(m.time)}</time><Avatar src={m.avatar} name={m.name} size="xs" /><span className="rank" style={{ color: m.color }}>{m.rank}</span> <b>{m.name}</b>: {m.msg}</div>
         )) : <Empty text={t('tc_empty')} icon="chat" />}
       </div>
       <div className="reply" style={{ padding: `${u(12)} 0 0`, border: 0 }}>

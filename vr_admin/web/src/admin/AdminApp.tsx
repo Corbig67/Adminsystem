@@ -1,3 +1,4 @@
+import { Avatar } from '../components/Avatar'
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { fetchNui, req, useNuiEvent } from '../lib/nui'
 import { setLocale, t } from '../lib/i18n'
@@ -115,7 +116,7 @@ export function AdminApp() {
             })}
           </nav>
           <div className="me">
-            <span className="av">{initial(me.name)}</span>
+            <Avatar src={me.avatar} name={me.name} size="md" />
             <div><b>{me.name}</b><small style={{ color: me.color || 'var(--accent)' }}>{me.rank || me.group}</small></div>
           </div>
         </aside>

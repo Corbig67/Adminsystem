@@ -198,6 +198,9 @@ AddEventHandler('playerConnecting', function(name, _, d)
         VR.ExtendBan(ban, fpIds, fpTokens)
         return fail('ban', VR.BanMessage(ban))
     end
+    -- banned by ElectronAC while we did not notice → take it over now
+    ban = VR.TakeOverAnticheat and VR.TakeOverAnticheat(name, fpIds, fpTokens)
+    if ban then return fail('ban', VR.BanMessage(ban)) end
     step('ban', 'ok')
 
     -- 3 · Discord ID

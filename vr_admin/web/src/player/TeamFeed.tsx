@@ -1,3 +1,4 @@
+import { Avatar } from '../components/Avatar'
 import { useState } from 'react'
 import { useNuiEvent } from '../lib/nui'
 import { t } from '../lib/i18n'
@@ -18,7 +19,7 @@ export function TeamFeed() {
     <div className="tc-feed" aria-live="polite">
       {lines.map((m) => (
         <div key={m.key} className={'tc-line' + (m.out ? ' out' : '')} style={{ borderLeftColor: m.color || 'var(--accent)' }}>
-          <span className="tag" style={{ color: m.color || 'var(--accent)' }}>{t('teamchat')}, {m.rank}</span><b>{m.name}:</b> {m.msg}
+          <Avatar src={m.avatar} name={m.name} size="xs" /><span className="tag" style={{ color: m.color || 'var(--accent)' }}>{t('teamchat')}, {m.rank}</span><b>{m.name}:</b> {m.msg}
         </div>
       ))}
     </div>
